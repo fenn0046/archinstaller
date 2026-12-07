@@ -14,6 +14,15 @@ bootloader: grub   # grub | systemd-boot
 # the rest of the smoke test.
 skip_grub_regen: false
 
+# --- Bare-metal hardware support ---
+# All no-ops in a VM (the services just sit idle with no hardware to drive),
+# so they're on by default rather than something to remember on real hardware.
+enable_bluetooth: true
+enable_printing: true
+# Periodic TRIM for SSDs/NVMe. Harmless on a VM disk; genuinely wanted on
+# real flash storage, where it keeps write performance from degrading.
+enable_periodic_trim: true
+
 # Nvidia's current driver (nvidia-open-dkms, 610.x) only supports Turing
 # (GTX 16xx / RTX 20xx, 2018) and newer - and the legacy branches
 # (nvidia-470xx, nvidia-390xx) have all been removed from the official

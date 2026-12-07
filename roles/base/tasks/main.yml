@@ -32,6 +32,48 @@
     enabled: true
     state: started
 
+# --- Bare-metal hardware support ---
+# Each of these is inert in a VM - the services just sit idle with no
+# hardware to drive - so they default to on (see group_vars/all.yml)
+# rather than being something to remember to flip on real hardware.
+- name: Install Bluetooth stack
+  pacman:
+    name:
+      - bluez
+      - bluez-utils
+    state: present
+  when: enable_bluetooth | bool
+
+- name: Enable Bluetooth
+  systemd:
+    name: bluetooth.service
+    enabled: true
+    state: started
+  when: enable_bluetooth | bool
+
+- name: Install CUPS printing stack
+  pacman:
+    name:
+      - cups
+    state: present
+  when: enable_printing | bool
+
+- name: Enable CUPS
+  systemd:
+    name: cups.service
+    enabled: true
+    state: started
+  when: enable_printing | bool
+
+# fstrim.timer ships with util-linux, which base already pulls in, so
+# there's nothing to install here - the timer just isn't enabled by default.
+- name: Enable periodic TRIM for SSD/NVMe storage
+  systemd:
+    name: fstrim.timer
+    enabled: true
+    state: started
+  when: enable_periodic_trim | bool
+
 # --- Kernel fallback: the core of the "hedge" ---
 # `linux` stays the default, cutting-edge kernel. Installing linux-lts
 # alongside it means a broken kernel/module update on the default kernel
