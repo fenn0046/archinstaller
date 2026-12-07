@@ -14,6 +14,15 @@ bootloader: grub   # grub | systemd-boot
 # the rest of the smoke test.
 skip_grub_regen: false
 
+# Nvidia's current driver (nvidia-open-dkms, 610.x) only supports Turing
+# (GTX 16xx / RTX 20xx, 2018) and newer - and the legacy branches
+# (nvidia-470xx, nvidia-390xx) have all been removed from the official
+# repos, surviving only in the AUR. roles/gpu detects the GPU generation
+# from its lspci codename and picks accordingly. Set false to always use
+# nvidia-open-dkms and never pull a legacy driver from the AUR (on an older
+# card that means no working driver - a deliberate choice, not a default).
+nvidia_legacy_fallback: true
+
 # --- Desktop ---
 desktop_environment: kde
 

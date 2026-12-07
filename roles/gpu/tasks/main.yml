@@ -40,11 +40,71 @@
 # against both linux and linux-lts, matching our kernel-hedge design;
 # linux-headers is needed alongside the linux-lts-headers roles/base
 # already installs, so DKMS has headers for both.
-- name: Install Nvidia open-source kernel module (proprietary driver no longer exists in Arch repos)
+#
+# But nvidia-open-dkms (driver 610.x) only supports Turing and newer.
+# Anything older needs a legacy branch, and those are AUR-only now -
+# verified: nvidia-470xx-dkms, nvidia-390xx-dkms and even plain nvidia-dkms
+# are all absent from the official repos. Installing nvidia-open-dkms on a
+# GTX 1080 gets you a black screen, not a fallback, so detect first.
+#
+# Nvidia's lspci codename carries the architecture: GF=Fermi, GK=Kepler,
+# GM=Maxwell, GP=Pascal (all pre-Turing), then TU=Turing, GA=Ampere,
+# AD=Ada, GB=Blackwell (all supported by nvidia-open).
+- name: Detect Nvidia GPU architecture from its lspci codename
+  set_fact:
+    nvidia_arch: >-
+      {{ 'fermi'  if gpu_lspci.stdout is search('GF[0-9]{3}')
+         else 'kepler'  if gpu_lspci.stdout is search('GK[0-9]{3}')
+         else 'maxwell' if gpu_lspci.stdout is search('GM[0-9]{3}')
+         else 'pascal'  if gpu_lspci.stdout is search('GP[0-9]{3}')
+         else 'modern' }}
+  when: gpu_vendor == 'nvidia'
+
+- name: Report detected Nvidia architecture
+  debug:
+    msg: >-
+      Nvidia architecture: {{ nvidia_arch }}.
+      {{ 'Turing or newer - using nvidia-open-dkms.'
+         if nvidia_arch == 'modern'
+         else 'Pre-Turing - nvidia-open-dkms does NOT support this card.' }}
+  when: gpu_vendor == 'nvidia'
+
+- name: Install Nvidia open kernel module (Turing and newer)
   pacman:
     name: [nvidia-open-dkms, nvidia-utils, nvidia-settings, linux-headers]
     state: present
-  when: gpu_vendor == 'nvidia'
+  when: gpu_vendor == 'nvidia' and nvidia_arch == 'modern'
+
+# Kepler/Maxwell/Pascal: the 470xx branch is the last one supporting them.
+# Fermi is older still and needs 390xx. Both AUR-only, hence roles/aur
+# running before this role (see site.yml).
+- name: Install legacy Nvidia driver from the AUR (pre-Turing card)
+  become: true
+  become_user: "{{ aur_build_user }}"
+  command: >-
+    {{ aur_helper }} -S --noconfirm --needed
+    {{ 'nvidia-390xx-dkms nvidia-390xx-utils' if nvidia_arch == 'fermi'
+       else 'nvidia-470xx-dkms nvidia-470xx-utils' }}
+  when:
+    - gpu_vendor == 'nvidia'
+    - nvidia_arch != 'modern'
+    - nvidia_legacy_fallback | bool
+
+- name: Ensure kernel headers are present for the legacy DKMS build
+  pacman:
+    name: [linux-headers]
+    state: present
+  when: gpu_vendor == 'nvidia' and nvidia_arch != 'modern' and nvidia_legacy_fallback | bool
+
+- name: Warn that an old Nvidia card has no usable driver
+  debug:
+    msg: >-
+      This is a pre-Turing Nvidia card ({{ nvidia_arch }}) and
+      nvidia_legacy_fallback is false, so no Nvidia driver was installed.
+      The desktop will fall back to the nouveau/modesetting driver with no
+      hardware acceleration. Set nvidia_legacy_fallback: true to pull the
+      appropriate legacy branch from the AUR.
+  when: gpu_vendor == 'nvidia' and nvidia_arch != 'modern' and not (nvidia_legacy_fallback | bool)
 
 # QEMU/KVM with the virtio-gpu or QXL device (most common for VM testing).
 - name: Install virtio/QEMU guest stack

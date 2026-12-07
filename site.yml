@@ -7,8 +7,11 @@
   roles:
     - { role: base, tags: [base] }
     - { role: snapshots, tags: [snapshots] }
-    - { role: gpu, tags: [gpu] }
+    # aur before gpu: an older Nvidia card needs a legacy driver branch that
+    # now only exists in the AUR (see roles/gpu), so paru has to be built
+    # first. Nothing in aur depends on gpu, so the swap is free.
     - { role: aur, tags: [aur] }
+    - { role: gpu, tags: [gpu] }
     - { role: desktop, tags: [desktop] }
     - { role: apps, tags: [apps] }
     - { role: gaming, tags: [gaming] }
